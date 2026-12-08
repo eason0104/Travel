@@ -80,7 +80,7 @@ footer{text-align:center;font-family:var(--mono);font-size:11.5px;color:#5C6B84;
 <nav><div class="wrap" id="nav"></div></nav>
 
 <div class="wrap"><main id="main"></main>
-  <footer>Crafted by Eason ・ 景點適用規則與開放時間，出發前請再次確認 ・ build 2026-12-08b</footer>
+  <footer>Crafted by Eason ・ 景點適用規則與開放時間，出發前請再次確認 ・ build 2026-12-08c</footer>
 </div>
 
 <div class="dock" id="dock" role="group" aria-label="天氣情境">
@@ -196,13 +196,14 @@ function setActive(id){
   if(on)navBox.scrollTo({left:on.offsetLeft-navBox.clientWidth/2+on.offsetWidth/2,behavior:"smooth"});
 }
 function spy(){
-  if(lock)return;
   const secs=[...document.querySelectorAll("#main section")];
   let cur=secs[0];
-  secs.forEach(x=>{if(x.getBoundingClientRect().top<=offset()+8)cur=x});
+  const line=offset()+40;
+  secs.forEach(x=>{if(x.getBoundingClientRect().top<=line)cur=x});
   if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=secs[secs.length-1];
   setActive(cur.id);
 }
+function unlock(){lock=false;spy()}
 navBox.addEventListener("click",e=>{
   const a=e.target.closest("a");if(!a)return;
   e.preventDefault();
@@ -210,10 +211,13 @@ navBox.addEventListener("click",e=>{
   lock=true;clearTimeout(lockT);
   setActive(a.dataset.t);
   scrollTo({top:el.getBoundingClientRect().top+scrollY-offset(),behavior:"smooth"});
-  lockT=setTimeout(()=>{lock=false},900);
+  lockT=setTimeout(unlock,1800);
 });
 let tick=false;
-addEventListener("scroll",()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;spy()})},{passive:true});
+addEventListener("scroll",()=>{
+  if(lock){clearTimeout(lockT);lockT=setTimeout(unlock,160);return}
+  if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;spy()});
+},{passive:true});
 function observe(){spy()}
 render();
 </script>
