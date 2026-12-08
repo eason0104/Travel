@@ -10,7 +10,7 @@
 <style>
 :root{--bg:#0F1826;--paper:#F4EFE3;--ink:#16202E;--soft:#4C5A6E;--line:#2A3850;--kr:#B23C3C;--krs:#F5E3E1;--gold:#C79A5B;--mute:#8B98AC;
 --disp:'Fraunces',serif;--body:'Inter',-apple-system,'PingFang TC','Microsoft JhengHei',sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:64px}
+*{box-sizing:border-box}html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);background-image:radial-gradient(ellipse 900px 500px at 15% -10%,#1B2C46,transparent 60%);color:var(--paper);font-family:var(--body);-webkit-font-smoothing:antialiased;padding-bottom:100px}
 a{color:inherit;text-decoration:none}
 .wrap{max-width:860px;margin:0 auto;padding:0 20px}
@@ -25,7 +25,7 @@ h1 em{font-style:italic;font-weight:400;color:var(--gold)}
 .meta b{flex:0 0 40px;font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.08em;color:#6B7A93;padding-top:2px}
 .meta a{border-bottom:1px dashed var(--gold)}
 nav{position:sticky;top:0;z-index:20;background:#0F1826ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
-nav .wrap{display:flex;gap:8px;overflow-x:auto;padding:10px 20px;scrollbar-width:none}
+nav .wrap{position:relative;display:flex;gap:8px;overflow-x:auto;padding:10px 20px;scrollbar-width:none}
 nav a{flex:0 0 auto;font-family:var(--mono);font-size:12px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);color:#A9B4C6;white-space:nowrap}
 nav a.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
 main{padding-top:22px;display:grid;gap:16px}
@@ -187,17 +187,34 @@ $("#dock").addEventListener("click",e=>{
   const y=scrollY;render();scrollTo(0,y);
 });
 
-let io;
-function observe(){
-  if(io)io.disconnect();
-  io=new IntersectionObserver(es=>es.forEach(e=>{
-    if(e.isIntersecting){
-      document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.t===e.target.id));
-      const on=document.querySelector("#nav a.on");if(on)on.scrollIntoView({inline:"center",block:"nearest"});
-    }
-  }),{rootMargin:"-30% 0px -60% 0px"});
-  document.querySelectorAll("#main section").forEach(s=>io.observe(s));
+const nav=document.querySelector("nav"),navBox=$("#nav");
+let lock=false,lockT;
+const offset=()=>nav.offsetHeight+10;
+function setActive(id){
+  let on=null;
+  navBox.querySelectorAll("a").forEach(a=>{const t=a.dataset.t===id;a.classList.toggle("on",t);if(t)on=a});
+  if(on)navBox.scrollTo({left:on.offsetLeft-navBox.clientWidth/2+on.offsetWidth/2,behavior:"smooth"});
 }
+function spy(){
+  if(lock)return;
+  const secs=[...document.querySelectorAll("#main section")];
+  let cur=secs[0];
+  secs.forEach(x=>{if(x.getBoundingClientRect().top<=offset()+8)cur=x});
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=secs[secs.length-1];
+  setActive(cur.id);
+}
+navBox.addEventListener("click",e=>{
+  const a=e.target.closest("a");if(!a)return;
+  e.preventDefault();
+  const el=document.getElementById(a.dataset.t);if(!el)return;
+  lock=true;clearTimeout(lockT);
+  setActive(a.dataset.t);
+  scrollTo({top:el.getBoundingClientRect().top+scrollY-offset(),behavior:"smooth"});
+  lockT=setTimeout(()=>{lock=false},900);
+});
+let tick=false;
+addEventListener("scroll",()=>{if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;spy()})},{passive:true});
+function observe(){spy()}
 render();
 </script>
 </body>
