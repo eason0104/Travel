@@ -80,7 +80,7 @@ footer{text-align:center;font-family:var(--mono);font-size:11.5px;color:#5C6B84;
 <nav><div class="wrap" id="nav"></div></nav>
 
 <div class="wrap"><main id="main"></main>
-  <footer>Crafted by Eason ・ 景點適用規則與開放時間，出發前請再次確認 ・ build 2026-12-08c</footer>
+  <footer>Crafted by Eason ・ 景點適用規則與開放時間，出發前請再次確認 ・ build 2026-12-08d</footer>
 </div>
 
 <div class="dock" id="dock" role="group" aria-label="天氣情境">
@@ -188,7 +188,7 @@ $("#dock").addEventListener("click",e=>{
 });
 
 const nav=document.querySelector("nav"),navBox=$("#nav");
-let lock=false,lockT;
+let lock=false,raf=0,pinned=null,pinY=0;
 const offset=()=>nav.offsetHeight+10;
 function setActive(id){
   let on=null;
@@ -196,6 +196,8 @@ function setActive(id){
   if(on)navBox.scrollTo({left:on.offsetLeft-navBox.clientWidth/2+on.offsetWidth/2,behavior:"smooth"});
 }
 function spy(){
+  if(pinned&&Math.abs(scrollY-pinY)<4)return;
+  pinned=null;
   const secs=[...document.querySelectorAll("#main section")];
   let cur=secs[0];
   const line=offset()+40;
@@ -203,20 +205,28 @@ function spy(){
   if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=secs[secs.length-1];
   setActive(cur.id);
 }
-function unlock(){lock=false;spy()}
+function goTo(id){
+  const el=document.getElementById(id);if(!el)return;
+  cancelAnimationFrame(raf);lock=true;pinned=null;setActive(id);
+  const start=scrollY,t0=performance.now();
+  const target=()=>Math.max(0,Math.min(el.getBoundingClientRect().top+scrollY-offset(),document.documentElement.scrollHeight-innerHeight));
+  const dur=Math.min(700,Math.max(280,Math.abs(target()-start)*.3));
+  const step=now=>{
+    const k=Math.min(1,(now-t0)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,tg=target();
+    scrollTo(0,start+(tg-start)*e);
+    if(k<1){raf=requestAnimationFrame(step);return}
+    scrollTo(0,tg);pinned=id;pinY=scrollY;lock=false;setActive(id);
+  };
+  raf=requestAnimationFrame(step);
+}
 navBox.addEventListener("click",e=>{
   const a=e.target.closest("a");if(!a)return;
-  e.preventDefault();
-  const el=document.getElementById(a.dataset.t);if(!el)return;
-  lock=true;clearTimeout(lockT);
-  setActive(a.dataset.t);
-  scrollTo({top:el.getBoundingClientRect().top+scrollY-offset(),behavior:"smooth"});
-  lockT=setTimeout(unlock,1800);
+  e.preventDefault();goTo(a.dataset.t);
 });
+["wheel","touchstart","keydown"].forEach(ev=>addEventListener(ev,()=>{if(lock){cancelAnimationFrame(raf);lock=false}},{passive:true}));
 let tick=false;
 addEventListener("scroll",()=>{
-  if(lock){clearTimeout(lockT);lockT=setTimeout(unlock,160);return}
-  if(tick)return;tick=true;requestAnimationFrame(()=>{tick=false;spy()});
+  if(lock||tick)return;tick=true;requestAnimationFrame(()=>{tick=false;spy()});
 },{passive:true});
 function observe(){spy()}
 render();
